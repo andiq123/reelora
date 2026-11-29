@@ -18,7 +18,7 @@ android {
 
     defaultConfig {
         applicationId = "tv.reelora.app"
-        minSdk = 30
+        minSdk = 25
         targetSdk = 36
         versionCode = providers.gradleProperty("appVersionCode").get().toInt()
         versionName = providers.gradleProperty("appVersionName").get()
@@ -44,6 +44,8 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // java.time on Android 7.x (Fire OS 6 sticks).
+        isCoreLibraryDesugaringEnabled = true
     }
 
     buildTypes {
@@ -59,6 +61,7 @@ android {
 }
 
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     val composeBom = platform("androidx.compose:compose-bom:2026.06.01")
     implementation(composeBom)
     implementation("androidx.activity:activity-compose:1.13.0")

@@ -7,12 +7,16 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.content.pm.PackageInfoCompat
+import java.io.File
+import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -20,8 +24,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.io.File
-import java.security.MessageDigest
 
 internal data class UpdateStatus(val label: String = "Check for updates", val busy: Boolean = false, val message: String = "")
 internal data class AppRelease(val version: String, val url: String, val sha256: String, val size: Long)
@@ -69,7 +71,7 @@ internal class AppUpdater(private val activity: ComponentActivity) {
     private var awaitingPermission = false
     private val permission = activity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         awaitingPermission = false
-        if (activity.packageManager.canRequestPackageInstalls()) check()
+        if (canInstallPackages()) check()
         else status.value = UpdateStatus("Install update", message = "Allow installation to continue")
     }
     private val receiver = object : BroadcastReceiver() {
@@ -210,20 +212,37 @@ internal class AppUpdater(private val activity: ComponentActivity) {
         val actual = digest.digest().joinToString("") { "%02x".format(it) }
         check(actual.equals(preferences.getString("sha256", null), ignoreCase = true))
         val manager = activity.packageManager
-        val archive = checkNotNull(manager.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNING_CERTIFICATES))
-        check(archive.packageName == activity.packageName)
-        val installed = manager.getPackageInfo(activity.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
-        if (archive.longVersionCode <= installed.longVersionCode) return false
-        val signers = checkNotNull(archive.signingInfo).apkContentsSigners
-        check(signers.isNotEmpty() && signers.all {
-            manager.hasSigningCertificate(activity.packageName, it.toByteArray(), PackageManager.CERT_INPUT_RAW_X509)
-        }) { "Release uses a different signing key" }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val archive = checkNotNull(manager.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNING_CERTIFICATES))
+            check(archive.packageName == activity.packageName)
+            val installed = manager.getPackageInfo(activity.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+            if (archive.longVersionCode <= installed.longVersionCode) return false
+            val signers = checkNotNull(archive.signingInfo).apkContentsSigners
+            check(signers.isNotEmpty() && signers.all {
+                manager.hasSigningCertificate(activity.packageName, it.toByteArray(), PackageManager.CERT_INPUT_RAW_X509)
+            }) { "Release uses a different signing key" }
+        } else {
+            @Suppress("DEPRECATION")
+            val archive = checkNotNull(manager.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNATURES))
+            check(archive.packageName == activity.packageName)
+            @Suppress("DEPRECATION")
+            val installed = manager.getPackageInfo(activity.packageName, PackageManager.GET_SIGNATURES)
+            if (PackageInfoCompat.getLongVersionCode(archive) <= PackageInfoCompat.getLongVersionCode(installed)) return false
+            @Suppress("DEPRECATION")
+            val signers = archive.signatures.orEmpty().toSet()
+            @Suppress("DEPRECATION")
+            check(signers.isNotEmpty() && signers == installed.signatures.orEmpty().toSet()) { "Release uses a different signing key" }
+        }
         return true
     }
 
+    /** Android 7 has no per-app install permission; the system installer enforces "Unknown sources". */
+    private fun canInstallPackages(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.O || activity.packageManager.canRequestPackageInstalls()
+
     private fun install() {
         preferences.edit().putBoolean("install", false).apply()
-        if (!activity.packageManager.canRequestPackageInstalls()) {
+        if (!canInstallPackages()) {
             awaitingPermission = true
             val settings = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${activity.packageName}"))
             runCatching { permission.launch(settings) }

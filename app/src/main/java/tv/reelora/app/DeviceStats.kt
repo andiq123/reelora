@@ -5,11 +5,13 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.TrafficStats
+import android.os.Build
 import android.os.Environment
 import android.os.PowerManager
 import android.os.StatFs
 import android.os.SystemClock
 import android.view.Display
+import android.view.WindowManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -106,8 +108,16 @@ private fun sampleDeviceStats(context: Context, detailed: Boolean, cpu: CpuLoadM
     }
     val base = DeviceStats(
         network = network,
-        wifiBars = capabilities?.takeIf { network == NetworkKind.Wifi }?.let { wifiBars(it.signalStrength) } ?: 3,
-        thermalStatus = context.getSystemService(PowerManager::class.java).currentThermalStatus,
+        wifiBars = if (capabilities != null && network == NetworkKind.Wifi && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            wifiBars(capabilities.signalStrength)
+        } else {
+            3
+        },
+        thermalStatus = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            context.getSystemService(PowerManager::class.java).currentThermalStatus
+        } else {
+            PowerManager.THERMAL_STATUS_NONE
+        },
     )
     if (!detailed) return base
     val memory = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
@@ -186,7 +196,10 @@ internal fun rememberDisplaySummary(): DisplaySummary? {
     val context = LocalContext.current
     return remember(context) {
         runCatching {
-            val display = checkNotNull(context.display)
+            val display = checkNotNull(
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) context.display
+                else context.getSystemService(WindowManager::class.java).defaultDisplay,
+            )
             val mode = display.mode
             DisplaySummary(
                 resolutionLabel(mode.physicalWidth, mode.physicalHeight),
