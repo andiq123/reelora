@@ -190,3 +190,7 @@ Fire OS 6 sticks no longer stay on “Waiting for internet”: before Android 8 
 ## Artwork-lit Home in 0.27.0
 
 Home takes its light from the featured artwork: the shading and the bottom of the screen use a dark tint sampled from the picture, at a fixed brightness so text stays readable. The title, details, synopsis and Explore sit in one column directly above the apps, leaving the upper screen to the artwork. Weather, date and clock share one line. Explore is glass until focused, so only the focused control is solid white, and left and right on it flip through featured titles.
+
+## Softer focus in 0.27.1
+
+Focused apps, posters and cast rise with a slightly larger, bounce-free lift, a fine edge of light and one wide, faint shadow. The shadow is blurred once per card size into a small cached texture and drawn in a single pass, replacing seven stacked shapes. Shading over the artwork is lighter.

@@ -1770,7 +1770,7 @@ private fun AppCard(
         ) {
             Box(
                 Modifier.width(tileWidth).height(tileHeight)
-                    .clip(AppTileShape).tvFocusRim({ focusEdge.value }, AppTileShape, if (moving) 4.dp else 3.dp)
+                    .clip(AppTileShape).tvFocusRim({ focusEdge.value }, AppTileShape, if (moving) 4.dp else 2.dp)
                     .background(if (app.banner == null) tileBackground else SolidColor(Color(0xFF171720))),
                 contentAlignment = Alignment.Center,
             ) {
@@ -2396,16 +2396,18 @@ private fun LauncherStage(
             Box(Modifier.fillMaxSize().drawBehind {
                 val shade = ambient.value
                 drawRect(Brush.verticalGradient(
-                    0f to shade.copy(alpha = .45f),
-                    .22f to shade.copy(alpha = .05f),
-                    .45f to shade.copy(alpha = .10f),
-                    .78f to shade.copy(alpha = .80f),
-                    1f to shade.copy(alpha = .98f),
+                    0f to shade.copy(alpha = .34f),
+                    .20f to shade.copy(alpha = 0f),
+                    .45f to shade.copy(alpha = .04f),
+                    .65f to shade.copy(alpha = .34f),
+                    .85f to shade.copy(alpha = .74f),
+                    1f to shade.copy(alpha = .92f),
                 ))
                 drawRect(Brush.horizontalGradient(
-                    0f to shade.copy(alpha = .78f),
-                    .38f to shade.copy(alpha = .46f),
-                    .72f to shade.copy(alpha = 0f),
+                    0f to shade.copy(alpha = .70f),
+                    .20f to shade.copy(alpha = .56f),
+                    .42f to shade.copy(alpha = .26f),
+                    .64f to shade.copy(alpha = 0f),
                 ))
             })
         }
@@ -2434,8 +2436,8 @@ private fun LauncherStage(
             Spacer(Modifier.height(8.dp))
             Text(
                 displayed?.overview.orEmpty(),
-                color = Color.White.copy(alpha = .82f),
-                style = TvType.Footnote,
+                color = Color.White.copy(alpha = .88f),
+                style = TvType.Footnote.overArtwork(),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )

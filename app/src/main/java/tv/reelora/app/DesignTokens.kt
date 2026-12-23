@@ -90,7 +90,7 @@ internal object TvMotion {
     const val ArtworkMillis = 900
     val EnterDistance = 10.dp
     // Content (tiles, cards, cast) lifts by this much; controls invert in place instead.
-    const val FocusScale = 1.06f
+    const val FocusScale = 1.08f
     const val PressScale = .97f
     const val LabelMillis = 160
     const val NumberMillis = 320

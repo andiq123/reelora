@@ -19,7 +19,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
@@ -31,6 +30,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -58,12 +58,9 @@ import androidx.tv.material3.Text
 import androidx.tv.material3.Switch
 import androidx.tv.material3.SwitchDefaults
 
-private const val FocusShadowSteps = 7
-
 /**
- * The single focus treatment for content: tiles, posters, and cast lift and cast a soft shadow.
+ * The single focus treatment for content: tiles, posters, and cast rise toward the viewer.
  * Animated values are read in the layer and the draw pass, so focus never remeasures a lazy row.
- * The shadow is a stack of translucent rounded rectangles: soft, with no blur pass on TV GPUs.
  */
 @Composable
 internal fun Modifier.tvFocusMotion(
@@ -76,46 +73,36 @@ internal fun Modifier.tvFocusMotion(
 ): Modifier {
     val scale = animateFloatAsState(
         targetValue = if (pressed) TvMotion.PressScale else if (focused && lifted) TvMotion.FocusScale else 1f,
-        animationSpec = spring(dampingRatio = .86f, stiffness = 380f),
+        animationSpec = spring(dampingRatio = 1f, stiffness = 320f),
         label = "TV focus scale",
     )
     val lift = animateFloatAsState(
         targetValue = if (focused && lifted && !pressed) 1f else 0f,
-        animationSpec = spring(dampingRatio = 1f, stiffness = 380f),
+        animationSpec = spring(dampingRatio = 1f, stiffness = 320f),
         label = "TV focus lift",
     )
     return graphicsLayer {
         scaleX = scale.value
         scaleY = scale.value
-        translationY = -2.dp.toPx() * lift.value
+        translationY = -3.dp.toPx() * lift.value
     }.drawBehind {
-        val progress = lift.value
+        val progress = lift.value.coerceIn(0f, 1f)
         if (!shadow || progress <= .01f) return@drawBehind
-        val height = if (surfaceHeight.isSpecified) surfaceHeight.toPx() else size.height
-        val step = 2.dp.toPx()
-        val drop = 7.dp.toPx()
-        val radius = corner.toPx()
-        for (index in FocusShadowSteps downTo 1) {
-            val spread = index * step
-            drawRoundRect(
-                Color.Black.copy(alpha = .09f * progress),
-                topLeft = Offset(-spread, drop - spread),
-                size = Size(size.width + spread * 2, height + spread * 2),
-                cornerRadius = CornerRadius(radius + spread),
-            )
-        }
+        drawSoftShadow(if (surfaceHeight.isSpecified) size.copy(height = surfaceHeight.toPx()) else size, corner, progress)
     }
 }
 
-/** The focus edge for artwork, drawn inside its shape so every card shares one rim. */
-internal fun Modifier.tvFocusRim(color: () -> Color, shape: Shape, width: Dp = 3.dp): Modifier = drawWithCache {
+/** A fine edge of light, brightest along the top, drawn inside the shape so every card shares one rim. */
+internal fun Modifier.tvFocusRim(color: () -> Color, shape: Shape, width: Dp = 2.dp): Modifier = drawWithCache {
     val outline = shape.createOutline(size, layoutDirection, this)
     // The surface clips the outer half of the stroke, leaving a clean inner rim.
     val stroke = Stroke((width * 2).toPx())
     onDrawWithContent {
         drawContent()
         val edge = color()
-        if (edge.alpha > 0f) drawOutline(outline, edge, style = stroke)
+        if (edge.alpha > 0f) drawOutline(
+            outline, Brush.verticalGradient(listOf(edge, edge.copy(alpha = edge.alpha * .4f))), style = stroke,
+        )
     }
 }
 
