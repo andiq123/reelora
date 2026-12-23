@@ -186,3 +186,7 @@ Now in cinemas no longer includes decades-old re-releases. Older titles need mor
 ## Android 7.1 support in 0.26.2
 
 Fire OS 6 sticks no longer stay on “Waiting for internet”: before Android 8 the system does not report an already validated connection again, so Reelora now reads it directly. Headings use static Inter weights because Android 7 ignores variable-font axes. CPU use falls back to `/proc/stat` on kernels without `cpuidle`, and Wi-Fi bars show the real signal before Android 10. “Default home” is hidden where Fire OS answers with an empty stub instead of a real screen.
+
+## Artwork-lit Home in 0.27.0
+
+Home takes its light from the featured artwork: the shading and the bottom of the screen use a dark tint sampled from the picture, at a fixed brightness so text stays readable. The title, details, synopsis and Explore sit in one column directly above the apps, leaving the upper screen to the artwork. Weather, date and clock share one line. Explore is glass until focused, so only the focused control is solid white, and left and right on it flip through featured titles.

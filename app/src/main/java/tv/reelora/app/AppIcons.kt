@@ -46,6 +46,7 @@ private val gearOutline = buildString {
 }
 
 internal val ChevronRightIcon = lineIcon("Forward", "M9 5l7 7-7 7")
+internal val ChevronLeftIcon = lineIcon("Previous", "M15 5l-7 7 7 7")
 internal val BackIcon = lineIcon("Back", "M20 12H4.5", "M10.5 6l-6 6 6 6")
 internal val CheckIcon = lineIcon("Done", "M5 12.5l4.6 4.6L19 7.5")
 internal val CloseIcon = lineIcon("Close", "M6 6l12 12", "M18 6L6 18")

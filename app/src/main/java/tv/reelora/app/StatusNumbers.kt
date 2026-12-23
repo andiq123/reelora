@@ -7,7 +7,7 @@ import java.time.LocalTime
 
 @Composable
 internal fun HomeClock(time: LocalTime, use24HourClock: Boolean) {
-    RollingText(formatHomeTime(time, use24HourClock), TvType.Title.copy(color = Color.White).overArtwork())
+    RollingText(formatHomeTime(time, use24HourClock), TvType.Headline.copy(color = Color.White).overArtwork())
 }
 
 @Composable

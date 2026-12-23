@@ -27,7 +27,7 @@ private val RomanianUi = mapOf(
     "You're up to date" to "Ai ultima versiune", "Allow installation to continue" to "Permite instalarea pentru a continua",
     "Update check failed · try again" to "Verificarea a eșuat · încearcă din nou",
     "Update could not be verified · try again" to "Actualizarea nu poate fi instalată · verifică conexiunea și versiunea",
-    "Discover" to "Descoperă", "Explore" to "Explorează", "YOUR APPS" to "APLICAȚIILE TALE",
+    "Discover" to "Descoperă", "Explore" to "Explorează", "More titles" to "Alte titluri", "YOUR APPS" to "APLICAȚIILE TALE",
     "Your apps, ready" to "Aplicațiile tale sunt gata",
     "Football" to "Fotbal", "Upcoming" to "Urmează", "Finished" to "Încheiat", "Previous" to "Anterior", "Live" to "În direct", "Last known" to "Ultima actualizare",
     "Settings" to "Setări", "Waiting for internet" to "Așteptăm conexiunea", "Updating weather" to "Actualizăm vremea", "Loading weather" to "Se încarcă vremea",

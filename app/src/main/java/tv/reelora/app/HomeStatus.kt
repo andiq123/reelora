@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -46,7 +47,7 @@ internal fun formatHomeDate(date: LocalDate, romanian: Boolean): String =
     date.format(DateTimeFormatter.ofPattern(if (romanian) "EEE, d MMM" else "EEE d MMM",
         if (romanian) Locale.forLanguageTag("ro") else Locale.ENGLISH)).replaceFirstChar(Char::uppercase)
 
-/** Clock, then date and weather, then opt-in device stats. Problems surface even when stats are off. */
+/** Weather, date and clock on one line, then opt-in device stats. Problems surface even when stats are off. */
 @Composable
 internal fun HomeStatus(
     weather: WeatherNow?,
@@ -62,9 +63,7 @@ internal fun HomeStatus(
     val stats = previewStats ?: rememberDeviceStats(active = !paused, detailed = deviceStatsEnabled)
     val date = remember(now.toLocalDate(), romanian) { formatHomeDate(now.toLocalDate(), romanian) }
     Column(modifier, horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        HomeClock(now.toLocalTime(), use24HourClock)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            RollingText(date, TvType.Footnote.copy(fontWeight = FontWeight.Medium).overArtwork(), color = Color.White)
             AnimatedContent(
                 targetState = weather?.let { weatherKind(it.code, it.isDay) },
                 transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(100)) },
@@ -77,6 +76,10 @@ internal fun HomeStatus(
             val high = weather?.high
             val low = weather?.low
             if (high != null && low != null) RollingText("$high° / $low°", TvType.Footnote.overArtwork(), color = StatusSecondary)
+            Spacer(Modifier.width(9.dp))
+            RollingText(date, TvType.Footnote.copy(fontWeight = FontWeight.Medium).overArtwork(), color = Color.White)
+            Spacer(Modifier.width(9.dp))
+            HomeClock(now.toLocalTime(), use24HourClock)
         }
         val connectionProblem = stats != null && (stats.network == NetworkKind.Offline || (stats.network == NetworkKind.Wifi && stats.wifiBars == 0))
         if (stats != null && (deviceStatsEnabled || connectionProblem)) {

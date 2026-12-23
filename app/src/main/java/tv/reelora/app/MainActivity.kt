@@ -127,6 +127,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -785,6 +786,10 @@ internal fun nextDiscoveryItem(items: List<MediaItem>, recent: List<String>): Me
         ?: items.firstOrNull()
 }
 
+/** The title shown before the current one; [recent] ends with the current title. */
+internal fun previousDiscoveryItem(items: List<MediaItem>, recent: List<String>): MediaItem? =
+    recent.dropLast(1).asReversed().firstNotNullOfOrNull { key -> items.firstOrNull { mediaKey(it) == key } }
+
 internal fun nextCatalogRetryDelay(current: Long) = (current * 2).coerceAtMost(5 * 60_000L)
 
 private suspend fun findTheaterFeature(items: List<MediaItem>, recent: List<String>): TheaterFeature? {
@@ -1153,6 +1158,13 @@ private fun Home(
         appFocus.requestFocus()
         initiallyFocused = true
     }
+    fun stepHero(forward: Boolean) {
+        if (forward) nextDiscoveryItem(featured, recent)?.let { hero = it }
+        else previousDiscoveryItem(featured, recent)?.let {
+            recent = recent.take(recent.lastIndexOf(mediaKey(it)))
+            hero = it
+        }
+    }
     val stageVisible = !catalogOpen
     LaunchedEffect(hero, featured, active, stageVisible) {
         if (!active || !stageVisible) return@LaunchedEffect
@@ -1177,7 +1189,12 @@ private fun Home(
                             true
                         }
                     }
-                    Key.DirectionLeft, Key.DirectionRight -> navigating || focusedRow == -2
+                    Key.DirectionLeft, Key.DirectionRight -> {
+                        // On the hero, left and right flip through titles; a held key must not race the artwork.
+                        val onHero = focusedRow == -2
+                        if (onHero && !navigating && event.nativeKeyEvent.repeatCount == 0) stepHero(event.key == Key.DirectionRight)
+                        navigating || onHero
+                    }
                     Key.DirectionCenter, Key.Enter -> navigating
                     Key.Menu -> { onSettings(); true }
                     Key.Search -> { onSearch(); true }
@@ -1191,20 +1208,28 @@ private fun Home(
                 weatherState,
                 use24HourClock,
                 modifier = Modifier.fillMaxSize(),
+                heroBottom = 34.dp + appDockHeight(showAppLabels),
                 heroContentVisible = !catalogOpen,
                 heroContentAlpha = { (1f - browseReveal.value * 3f).coerceIn(0f, 1f) * chromeReveal.value },
                 statusAlpha = { chromeReveal.value },
                 statusPaused = covered,
                 heroAction = {
                     if (hero == null) Text(tr(if (loading) "Loading discovery…" else "Discovery unavailable · your apps are ready"), color = SecondaryText, style = TvType.Footnote)
-                    hero?.let { shown -> ActionButton(
-                        "Explore",
-                        Modifier.focusRequester(heroFocus).focusProperties { canFocus = !catalogOpen }.onFocusChanged {
-                            if (it.isFocused && !navigating) focusedRow = -2
-                        },
-                        role = ActionRole.Primary,
-                        trailingIcon = ChevronRightIcon,
-                    ) { onSelect(shown) } }
+                    hero?.let { shown -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        // Glass until focused, so only one thing on Home is ever solid white.
+                        ActionButton(
+                            "Explore",
+                            Modifier.focusRequester(heroFocus).focusProperties { canFocus = !catalogOpen }.onFocusChanged {
+                                if (it.isFocused && !navigating) focusedRow = -2
+                            },
+                        ) { onSelect(shown) }
+                        val hint = animateFloatAsState(if (focusedRow == -2) 1f else 0f, tween(TvMotion.LabelMillis), label = "Hero hint")
+                        Row(Modifier.graphicsLayer { alpha = hint.value }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(ChevronLeftIcon, contentDescription = null, tint = Color.White.copy(alpha = .8f), modifier = Modifier.size(16.dp))
+                            Icon(ChevronRightIcon, contentDescription = null, tint = Color.White.copy(alpha = .8f), modifier = Modifier.size(16.dp))
+                            Text(tr("More titles"), color = Color.White.copy(alpha = .8f), style = TvType.Footnote.overArtwork())
+                        }
+                    } }
                 },
             ) {
                 Column(Modifier.align(Alignment.BottomStart).padding(bottom = 24.dp).graphicsLayer {
@@ -1381,6 +1406,10 @@ private fun AppsOnlyHome(
     }
 }
 
+@Composable
+private fun appDockHeight(labels: Boolean): Dp =
+    AppTileHeight + 32.dp + if (labels) with(LocalDensity.current) { 8.dp + 16.sp.toDp() } else 0.dp
+
 private val FootballText = Color(0xFFE9E8E3)
 private val FootballSecondary = Color(0xFFD1D5D6)
 
@@ -1530,9 +1559,6 @@ private fun AppDock(
 ) {
     val appKeys = remember(apps) { apps.map(::launcherAppKey) }
     val entry = dockEntryIndex(appKeys, entryKey)
-    val labelSpace = with(LocalDensity.current) {
-        if (showLabels || movingAppKey != null) 8.dp + 16.sp.toDp() else 0.dp
-    }
     val reveal = remember { Animatable(if (appsReady) 1f else 0f) }
     LaunchedEffect(appsReady) {
         if (appsReady && reveal.value < 1f) reveal.animateTo(1f, tween(TvMotion.EnterMillis, easing = LinearOutSlowInEasing))
@@ -1549,7 +1575,7 @@ private fun AppDock(
         returnFocus.requestFocus()
     }
     Box(
-        modifier.fillMaxWidth().height(AppTileHeight + 32.dp + labelSpace)
+        modifier.fillMaxWidth().height(appDockHeight(showLabels || movingAppKey != null))
     ) {
         // Like tvOS Home, tiles float directly over the artwork; no glass slab to composite each frame.
         if (!appsReady) {
@@ -2340,6 +2366,7 @@ private fun LauncherStage(
     weatherState: WeatherLoadState,
     use24HourClock: Boolean,
     modifier: Modifier = Modifier,
+    heroBottom: Dp,
     heroContentVisible: Boolean = true,
     heroContentAlpha: () -> Float = { 1f },
     statusAlpha: () -> Float = { 1f },
@@ -2347,6 +2374,7 @@ private fun LauncherStage(
     heroAction: @Composable () -> Unit,
     content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
 ) {
+    val ambient = rememberAmbientLight(item?.backdropUrl)
     var displayed by remember { mutableStateOf(item) }
     val reveal = remember { Animatable(1f) }
     LaunchedEffect(item) {
@@ -2363,28 +2391,26 @@ private fun LauncherStage(
     ) {
         ArtworkBackdrop {
             CinematicArtwork(item?.backdropUrl)
-            Box(
-                Modifier.fillMaxSize().background(
-                    Brush.horizontalGradient(
-                        0f to Background.copy(alpha = .72f),
-                        .46f to Background.copy(alpha = .30f),
-                        1f to Color.Transparent,
-                    )
-                )
-            )
-            Box(
-                Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(
-                        0f to Background.copy(alpha = .32f),
-                        .28f to Color.Transparent,
-                        .65f to Color.Transparent,
-                        1f to Background.copy(alpha = .88f),
-                    )
-                )
-            )
+            // The artwork dissolves into its own colour: dense behind the reading column and the apps,
+            // clear across the upper right. The tint is read while drawing, so it never recomposes Home.
+            Box(Modifier.fillMaxSize().drawBehind {
+                val shade = ambient.value
+                drawRect(Brush.verticalGradient(
+                    0f to shade.copy(alpha = .45f),
+                    .22f to shade.copy(alpha = .05f),
+                    .45f to shade.copy(alpha = .10f),
+                    .78f to shade.copy(alpha = .80f),
+                    1f to shade.copy(alpha = .98f),
+                ))
+                drawRect(Brush.horizontalGradient(
+                    0f to shade.copy(alpha = .78f),
+                    .38f to shade.copy(alpha = .46f),
+                    .72f to shade.copy(alpha = 0f),
+                ))
+            })
         }
         Column(
-            Modifier.align(Alignment.TopStart).width(570.dp).padding(start = ScreenMargin, top = 96.dp, end = 24.dp)
+            Modifier.align(Alignment.BottomStart).width(490.dp).padding(start = ScreenMargin, bottom = heroBottom)
                 .semantics { if (!heroContentVisible) hideFromAccessibility() }
                 .graphicsLayer {
                     translationY = (1f - reveal.value) * 8.dp.toPx()
@@ -2393,7 +2419,7 @@ private fun LauncherStage(
         ) {
             val shownHero = displayed
             if (shownHero != null) key(mediaKey(shownHero)) {
-                TitleArtwork(shownHero, TvType.Hero, logoWidth = 380.dp, logoHeight = 104.dp)
+                TitleArtwork(shownHero, TvType.Hero, logoWidth = 340.dp, logoHeight = 100.dp)
             } else Text(tr("Your apps, ready"), color = Color.White, style = TvType.Hero, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(10.dp))
             val comingSoon = displayed?.let { releaseLabel(it.releaseDate).takeIf { label -> label.startsWith("◷ COMING ") } }
@@ -2401,7 +2427,7 @@ private fun LauncherStage(
                 when {
                     shownHero == null -> emptyList()
                     comingSoon != null -> listOf(tr(comingSoon).removePrefix("◷ "))
-                    else -> listOf(shownHero.year, tr(mediaRating(shownHero)))
+                    else -> listOf(tr(mediaRating(shownHero)), shownHero.year, tr(primaryGenre(shownHero).orEmpty()))
                 },
                 Color.White.copy(alpha = .86f), TvType.Footnote.overArtwork().copy(fontWeight = FontWeight.Medium),
             )
