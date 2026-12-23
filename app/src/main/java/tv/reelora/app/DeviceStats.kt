@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.TrafficStats
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Environment
 import android.os.PowerManager
@@ -69,15 +70,23 @@ internal fun thermalLabel(status: Int): String = when {
     else -> "Normal"
 }
 
-/** Share of core time spent busy over a window; null when the kernel reported no idle time. */
-internal fun cpuUsagePercent(idleMicros: Long, wallMicros: Long, cores: Int): Int? {
-    if (idleMicros <= 0L || wallMicros <= 0L || cores <= 0) return null
-    return ((1.0 - idleMicros.toDouble() / (wallMicros * cores)) * 100).roundToInt().coerceIn(0, 100)
+/** Share of core time spent busy over a window, in any one unit; null when the kernel reported no idle time. */
+internal fun cpuUsagePercent(idle: Long, total: Long): Int? {
+    if (idle <= 0L || total <= 0L) return null
+    return ((1.0 - idle.toDouble() / total) * 100).roundToInt().coerceIn(0, 100)
+}
+
+/** Idle (including I/O wait) and total ticks from the aggregate line of /proc/stat. */
+internal fun procStatTicks(line: String): Pair<Long, Long>? {
+    // Guest time, after the first eight fields, is already counted in user time.
+    val ticks = line.removePrefix("cpu ").trim().split(' ').take(8).map { it.toLongOrNull() ?: return null }
+    return if (ticks.size < 5) null else ticks[3] + ticks[4] to ticks.sum()
 }
 
 /**
- * Android denies apps /proc/stat, but each core's cpuidle residency stays world-readable.
- * On Fire TV and onn this tracked /proc/stat within about two points.
+ * Android 8+ denies apps /proc/stat, but each core's cpuidle residency stays world-readable.
+ * On Fire TV and onn this tracked /proc/stat within about two points. Older sticks have kernels
+ * without cpuidle but still allow /proc/stat, so it is the fallback.
  */
 private class CpuLoadMeter {
     private val cores = File("/sys/devices/system/cpu").listFiles { file -> file.name.matches(Regex("cpu\\d+")) }.orEmpty()
@@ -85,17 +94,27 @@ private class CpuLoadMeter {
         File(core, "cpuidle").listFiles { file -> file.name.startsWith("state") }.orEmpty().map { File(it, "time") }
     }
     private var lastIdle = -1L
-    private var lastWall = 0L
+    private var lastTotal = 0L
 
     fun usage(): Int? {
-        val idle = runCatching { idleTimes.sumOf { it.readText().trim().toLong() } }.getOrNull() ?: return null
-        val wall = SystemClock.elapsedRealtimeNanos() / 1_000
-        val result = if (lastIdle < 0) null else cpuUsagePercent(idle - lastIdle, wall - lastWall, cores.size)
+        val (idle, total) = runCatching { if (idleTimes.isEmpty()) procStat() else idleResidency() }.getOrNull() ?: return null
+        val result = if (lastIdle < 0) null else cpuUsagePercent(idle - lastIdle, total - lastTotal)
         lastIdle = idle
-        lastWall = wall
+        lastTotal = total
         return result
     }
+
+    private fun idleResidency(): Pair<Long, Long> =
+        idleTimes.sumOf { it.readText().trim().toLong() } to SystemClock.elapsedRealtimeNanos() / 1_000 * cores.size
+
+    private fun procStat(): Pair<Long, Long>? =
+        File("/proc/stat").useLines { lines -> lines.firstOrNull()?.let(::procStatTicks) }
 }
+
+@Suppress("DEPRECATION")
+private fun wifiSignal(context: Context, capabilities: NetworkCapabilities): Int =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) capabilities.signalStrength
+    else context.applicationContext.getSystemService(WifiManager::class.java).connectionInfo.rssi
 
 private fun sampleDeviceStats(context: Context, detailed: Boolean, cpu: CpuLoadMeter): DeviceStats {
     val connectivity = context.getSystemService(ConnectivityManager::class.java)
@@ -108,11 +127,7 @@ private fun sampleDeviceStats(context: Context, detailed: Boolean, cpu: CpuLoadM
     }
     val base = DeviceStats(
         network = network,
-        wifiBars = if (capabilities != null && network == NetworkKind.Wifi && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            wifiBars(capabilities.signalStrength)
-        } else {
-            3
-        },
+        wifiBars = if (capabilities != null && network == NetworkKind.Wifi) wifiBars(wifiSignal(context, capabilities)) else 3,
         thermalStatus = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             context.getSystemService(PowerManager::class.java).currentThermalStatus
         } else {

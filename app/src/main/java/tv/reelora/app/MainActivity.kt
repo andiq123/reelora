@@ -210,6 +210,10 @@ private fun Context.openAndroidSettings(action: String = Settings.ACTION_SETTING
     android.widget.Toast.makeText(this, getString(R.string.device_settings_unavailable), android.widget.Toast.LENGTH_SHORT).show()
 }
 
+// Some Fire OS versions answer this action with a compliance stub ("CTSDummyIntentHandler") that shows nothing.
+private fun Context.homeSettingsAreStubbed(): Boolean =
+    Intent(Settings.ACTION_HOME_SETTINGS).resolveActivity(packageManager)?.className?.contains("Dummy") == true
+
 // App-icon launches enter the same Home task without constructing a second Compose tree.
 class LauncherEntryActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -2114,6 +2118,8 @@ private fun SettingsDialog(
     val categoryFocus = remember { List(5) { FocusRequester() } }
     val contentFocus = remember { FocusRequester() }
     val titles = listOf("Home", "Apps", "Weather", "System", "Device")
+    val context = LocalContext.current
+    val homeSettingsWork = remember(context) { !context.homeSettingsAreStubbed() }
     val contentScroll = rememberScrollState()
     LaunchedEffect(section) { contentScroll.scrollTo(0) }
     CompositionLocalProvider(LocalBringIntoViewSpec provides RowBringIntoViewSpec) {
@@ -2172,7 +2178,7 @@ private fun SettingsDialog(
                         }
                         3 -> {
                             SettingsRow("Device settings", Modifier.focusRequester(contentFocus), subtitle = "Network, display, sound and Android system", onClick = onSystemSettings)
-                            SettingsRow("Default home", onClick = onHomeSettings)
+                            if (homeSettingsWork) SettingsRow("Default home", onClick = onHomeSettings)
                             SettingsRow("Language", value = if (romanian) "Română" else "English", navigation = false) { onLanguage(!romanian) }
                             val installReady = updateStatus.label == "Install update"
                             SettingsRow(

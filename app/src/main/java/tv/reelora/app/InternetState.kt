@@ -3,6 +3,7 @@ package tv.reelora.app
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -23,13 +24,15 @@ internal fun rememberInternetAvailable(active: Boolean): Boolean {
             private var validated = false
             private var blocked = false
             override fun onAvailable(network: Network) {
-                validated = false
+                // Android 8+ always follows with onCapabilitiesChanged. Android 7 only sends it when
+                // capabilities change, so an already validated network would look offline forever.
+                validated = Build.VERSION.SDK_INT < Build.VERSION_CODES.O &&
+                    manager.getNetworkCapabilities(network).isValidated()
                 blocked = false
-                value = false
+                value = validated
             }
             override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
-                validated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                validated = capabilities.isValidated()
                 value = validated && !blocked
             }
             override fun onBlockedStatusChanged(network: Network, blocked: Boolean) {
@@ -48,7 +51,8 @@ internal fun widgetRefreshDelay(now: Long, deadline: Long, failed: Boolean): Lon
     if (failed) 0L else (deadline - now).coerceAtLeast(0L)
 
 private fun ConnectivityManager.isValidatedOnline(): Boolean =
-    getNetworkCapabilities(activeNetwork)?.let {
-        it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-            it.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-    } == true
+    getNetworkCapabilities(activeNetwork).isValidated()
+
+private fun NetworkCapabilities?.isValidated(): Boolean = this != null &&
+    hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+    hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)

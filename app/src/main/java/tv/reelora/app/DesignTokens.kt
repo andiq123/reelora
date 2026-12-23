@@ -5,11 +5,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
@@ -48,13 +46,12 @@ internal val Gap = 12.dp
 internal val GapLarge = 24.dp
 internal val DialogPadding = 32.dp
 
-// One variable file; each entry must request its own weight from the font's axis.
-@OptIn(ExperimentalTextApi::class)
-private fun interAt(weight: FontWeight) =
-    Font(R.font.inter, weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
-
+// Static weights: Android 7 ignores variable-font axes and would draw every weight as Regular.
 internal val AppFont = FontFamily(
-    interAt(FontWeight.Normal), interAt(FontWeight.Medium), interAt(FontWeight.SemiBold), interAt(FontWeight.Bold),
+    Font(R.font.inter_regular, FontWeight.Normal),
+    Font(R.font.inter_medium, FontWeight.Medium),
+    Font(R.font.inter_semibold, FontWeight.SemiBold),
+    Font(R.font.inter_bold, FontWeight.Bold),
 )
 
 // The complete type scale. 12 sp is the floor for anything read from the couch.

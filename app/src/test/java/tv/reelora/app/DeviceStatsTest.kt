@@ -53,10 +53,16 @@ class DeviceStatsTest {
     }
 
     @Test fun cpuUsageComesFromIdleResidency() {
-        assertEquals(25, cpuUsagePercent(idleMicros = 12_000_000, wallMicros = 4_000_000, cores = 4))
-        assertEquals(0, cpuUsagePercent(idleMicros = 20_000_000, wallMicros = 4_000_000, cores = 4))
-        assertNull(cpuUsagePercent(idleMicros = 0, wallMicros = 4_000_000, cores = 4))
-        assertNull(cpuUsagePercent(idleMicros = 100, wallMicros = 0, cores = 4))
+        assertEquals(25, cpuUsagePercent(idle = 12_000_000, total = 16_000_000))
+        assertEquals(0, cpuUsagePercent(idle = 20_000_000, total = 16_000_000))
+        assertNull(cpuUsagePercent(idle = 0, total = 16_000_000))
+        assertNull(cpuUsagePercent(idle = 100, total = 0))
+    }
+
+    @Test fun procStatCountsIoWaitAsIdleAndGuestOnce() {
+        assertEquals(113_546L to 168_668L, procStatTicks("cpu  31558 4753 18699 110850 2696 0 112 0 7 9"))
+        assertNull(procStatTicks("intr 12 0 0"))
+        assertNull(procStatTicks(""))
     }
 
     @Test fun textRunsSeparateNumbersFromWords() {

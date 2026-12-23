@@ -90,7 +90,7 @@ This pass supersedes earlier notes where they differ, including the dock's glass
 
 | Area | Decision |
 | --- | --- |
-| Type | Bundled Inter, subset to Latin and Romanian (84 KB). `TvType` is the whole scale, with a 12 sp floor. SF Pro and SF Symbols are not licensed for Android. |
+| Type | Bundled Inter, subset to Latin and Romanian, as four static weights (Android 7 ignores variable-font axes). `TvType` is the whole scale, with a 12 sp floor. SF Pro and SF Symbols are not licensed for Android. |
 | Icons | `AppIcons.kt` is one local family: 24-unit grid, 1.75 stroke, round caps. Text glyphs for play, price, rating, and release state became icons. |
 | Focus | Content lifts 6% with a soft stacked shadow and an inner rim, through `tvFocusMotion` and `tvFocusRim`. Controls invert in place. No blur pass runs. |
 | Layout | `ScreenMargin` (58 dp) is the one horizontal margin. Focused cards stay inside it after scrolling. |

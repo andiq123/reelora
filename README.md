@@ -39,7 +39,7 @@ Settings keep customization in one place: home mode, wallpapers, app labels, foc
 
 ## Install
 
-Download **ReeloraTV-latest.apk** above, allow installation from unknown sources, and open it on an Android 11+ TV or Fire TV device. A fresh signed APK is published automatically whenever `main` changes.
+Download **ReeloraTV-latest.apk** above, allow installation from unknown sources, and open it on an Android 7.1+ TV or Fire TV device (Fire OS 6 and later). A fresh signed APK is published automatically whenever `main` changes.
 
 Reelora is a personal launcher and discovery app, not a streaming service. Provider availability is informational and trailers play through YouTube inside the app.
 
@@ -182,3 +182,7 @@ App tiles now float directly over the artwork at a larger 16:9 size, aligned wit
 Shelf changes keep the neighbouring rows composed and measured, so a remote press only slides existing rows. On a Fire TV Stick 4K Max, main-thread work per frame fell from about 50 ms to 12 ms (p90). TMDB responses are kept in a 10 MB HTTP cache; a relaunch within six hours loads Home without network traffic.
 
 Now in cinemas no longer includes decades-old re-releases. Older titles need more votes to qualify, ratings from fewer than 20 votes show “Not rated”, and Top rated rotates through the 360 highest-rated films over six days. Idle trailers now notice remote browsing, football updates frequently only around kickoff, movie details retry after a failed load, and a downloaded update is verified once instead of on every return to Home.
+
+## Android 7.1 support in 0.26.2
+
+Fire OS 6 sticks no longer stay on “Waiting for internet”: before Android 8 the system does not report an already validated connection again, so Reelora now reads it directly. Headings use static Inter weights because Android 7 ignores variable-font axes. CPU use falls back to `/proc/stat` on kernels without `cpuidle`, and Wi-Fi bars show the real signal before Android 10. “Default home” is hidden where Fire OS answers with an empty stub instead of a real screen.
